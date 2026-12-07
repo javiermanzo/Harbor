@@ -112,11 +112,20 @@ func cacheAPI() async {
 }
 ```
 
-Only `cache()`, `cachedETag()` and `clearCache()` are public. For `needsAuth` requests, `cache()` and `cachedETag()` return `nil` while the auth provider issues no credential; the credential never selects the entry.
+Only `cache()`, `cache(maxStale:)`, `cachedETag()` and `clearCache()` are public. For `needsAuth` requests, `cache()` and `cachedETag()` return `nil` while the auth provider issues no credential; the credential never selects the entry.
 
 ## Streaming with cache
 
 `requestStream(source:)` yields at most one `.cache` element and one `.remote` element; it is not a chunked download. With `.cacheAndRemote` it throws when the remote request fails, even after a cached element; `.cacheOnly` throws `HRequestError.noCachedDataFound` on a miss. A cached copy that stands in for the network (offline, or `stale-if-error`) is tagged `.cache` and yielded once. Example: `examples/advanced.md`.
+
+### Stale copies on request (`maxStale`)
+
+`cache(maxStale:)` and `requestStream(source:maxStale:)` read like `cache()` and `requestStream(source:)`, and also return an entry that expired no more than `maxStale` seconds ago (HTTP's `max-stale` request directive, RFC 9111 section 5.2.1.2; `.infinity` for any age, negative values count as 0). Use them when the server's `stale-while-revalidate` window is shorter than how long the app wants to show a copy while it revalidates (a detail screen opened days later): the copy is yielded `.cache`, then the remote request sends its validators and a `304` yields the same body as `.remote`.
+
+- The window is `max(stale-while-revalidate, maxStale)` past the freshness lifetime. `no-cache` and `must-revalidate` entries get none (RFC 9111 section 5.2.2.2), and `Vary: *` entries are never served.
+- Only entries still on the phone qualify: an expired entry without validators is deleted once its `stale-while-revalidate` and `stale-if-error` windows have passed (a read with `maxStale` does not delete it, the other reads and the startup cleanup do).
+- `.urlCache`: the stored 2xx response unless `no-cache` / `no-store`, or past its lifetime by more than `maxStale` (`must-revalidate` gets no extra time).
+- `.remoteOnly` and the remote leg are unchanged.
 
 ## Best practices
 

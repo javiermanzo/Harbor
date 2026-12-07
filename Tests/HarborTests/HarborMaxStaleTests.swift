@@ -25,22 +25,26 @@ final class HarborMaxStaleTests: XCTestCase {
         await HarborTestDefaults.restore()
     }
 
-    /// Stores `value` for `TestRevalidationRequest` with `headers` (an `Age` past `max-age` makes it expired already).
-    private func store(_ value: String, headers: [String: String]) async throws {
+    /// Writes `value` as the entry of `TestRevalidationRequest`, stored `age` seconds ago with a 10-second lifetime
+    /// (expired 90 seconds ago by default, past a 30-second `stale-while-revalidate` window) and an `ETag`.
+    private func storeAged(_ value: String, age: TimeInterval = 100, staleWhileRevalidate: TimeInterval? = 30,
+                           alwaysStale: Bool = false, mustRevalidate: Bool = false) async throws {
+        await Harbor.clearAllCache()
         let request = TestRevalidationRequest()
-        let url = try XCTUnwrap(URL(string: request.url))
-        let key = HCache.Manager.cacheKey(for: try HURLBuilder.compositeURL(url: request.url, pathParameters: nil, queryParameters: nil))
-        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)
+        let key = HCache.Manager.cacheKey(for: try HURLBuilder.compositeURL(url: request.url))
+        var metadata = HCache.EntryMetadata(timestamp: Date(timeIntervalSinceNow: -age), expirationTime: 10)
+        metadata.etag = "\"v1\""
+        metadata.staleWhileRevalidate = staleWhileRevalidate
+        metadata.alwaysStale = alwaysStale
+        metadata.mustRevalidate = mustRevalidate
         let body = try JSONEncoder().encode(TestCacheData(value: value, timestamp: Date()))
-        await HCache.Manager.shared.storeData(body, forKey: key, config: HCache.Configuration(), response: response)
-        await HCache.Manager.shared.waitForPendingDiskOperations()
+        let directory = HCache.Manager.shared.cacheDirectory
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try HCache.DiskCodec.encode(metadata, body: body).write(to: directory.appendingPathComponent(key.sha256Hex).appendingPathExtension("cache"))
     }
 
-    /// Expired 90 seconds ago (`max-age=10` with `Age: 100`), past a 30-second `stale-while-revalidate` window.
-    private let expiredHeaders = ["Cache-Control": "max-age=10, stale-while-revalidate=30", "Age": "100", "ETag": "\"v1\""]
-
     func testMaxStaleServesAnEntryPastItsStaleWhileRevalidateWindow() async throws {
-        try await store("expired", headers: expiredHeaders)
+        try await storeAged("expired")
         let request = TestRevalidationRequest()
 
         let plain = await request.cache()
@@ -58,17 +62,17 @@ final class HarborMaxStaleTests: XCTestCase {
     func testMaxStaleNeverServesAnEntryThatMustBeRevalidated() async throws {
         let request = TestRevalidationRequest()
 
-        try await store("no-cache", headers: ["Cache-Control": "no-cache", "ETag": "\"v1\""])
+        try await storeAged("no-cache", age: 0, alwaysStale: true)
         let noCache = await request.cache(maxStale: .infinity)
         XCTAssertNil(noCache, "no-cache is never served without revalidation")
 
-        try await store("must-revalidate", headers: ["Cache-Control": "max-age=10, must-revalidate", "Age": "100", "ETag": "\"v1\""])
+        try await storeAged("must-revalidate", mustRevalidate: true)
         let mustRevalidate = await request.cache(maxStale: .infinity)
         XCTAssertNil(mustRevalidate, "must-revalidate overrides max-stale (RFC 9111, section 5.2.2.2)")
     }
 
     func testMaxStaleKeepsAFreshEntryAsCacheDoes() async throws {
-        try await store("fresh", headers: ["Cache-Control": "max-age=3600", "ETag": "\"v1\""])
+        try await storeAged("fresh", age: 1)
         let request = TestRevalidationRequest()
         let plain = await request.cache()
         let withMaxStale = await request.cache(maxStale: 60)
@@ -77,7 +81,7 @@ final class HarborMaxStaleTests: XCTestCase {
     }
 
     func testRequestStreamWithMaxStaleYieldsTheExpiredCopyThenTheRemote() async throws {
-        try await store("expired", headers: expiredHeaders)
+        try await storeAged("expired")
         let remote = try XCTUnwrap(String(data: JSONEncoder().encode(TestCacheData(value: "remote", timestamp: Date())), encoding: .utf8))
         Harbor.register(mock: HMock(request: TestRevalidationRequest.self, statusCode: 200, jsonResponse: remote))
 
@@ -88,14 +92,14 @@ final class HarborMaxStaleTests: XCTestCase {
         XCTAssertEqual(withMaxStale.map(\.0), ["expired", "remote"])
         XCTAssertEqual(withMaxStale.map(\.1), [.cache, .remote])
 
-        try await store("expired", headers: expiredHeaders)
+        try await storeAged("expired")
         var plain: [HOriginType] = []
         for try await element in TestRevalidationRequest().requestStream(source: .cacheAndRemote) { plain.append(element.origin) }
         XCTAssertEqual(plain, [.remote], "requestStream(source:) keeps cache()'s rules")
     }
 
     func testCacheOnlyStreamWithMaxStale() async throws {
-        try await store("expired", headers: expiredHeaders)
+        try await storeAged("expired")
         var elements: [String] = []
         for try await element in TestRevalidationRequest().requestStream(source: .cacheOnly, maxStale: 3_600) {
             elements.append(element.response.value)

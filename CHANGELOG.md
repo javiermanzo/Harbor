@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `cache(maxStale:)` and `requestStream(source:maxStale:)` on GET requests: the cached element may also be a copy that expired no more than `maxStale` seconds ago (`.infinity` for any age), modeled on HTTP's `max-stale` request directive (RFC 9111, section 5.2.1.2). It shows a copy at once while the remote request revalidates it (`If-None-Match` / `If-Modified-Since`) when the server's `stale-while-revalidate` window is shorter than the app wants. Opt-in: `cache()` and `requestStream(source:)` are unchanged. An entry stored `no-cache` or `must-revalidate`, or `Vary: *`, is never returned stale, and only entries the cache still holds qualify (an expired entry without validators is deleted once its windows have passed). Works with `.custom` and `.urlCache`.
+
 ## [4.1.0] - 2026-11-27
 
 ### Added

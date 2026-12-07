@@ -473,6 +473,8 @@ func streamUser() async {
 
 Sources: `.cacheOnly` (throws `HRequestError.noCachedDataFound` on a miss), `.remoteOnly` and `.cacheAndRemote` (yields the cached value first when present, then the remote one; throws if the remote request fails). Cancelling the consuming task cancels the request.
 
+The cached element follows `cache()`: a fresh entry, or one within its `stale-while-revalidate` window. To show an older copy while the request revalidates it, pass `maxStale` (HTTP's `max-stale`): `requestStream(source: .cacheAndRemote, maxStale: .oneMonth)` (or `.infinity` for any age), and `cache(maxStale:)` for a direct read. An entry stored `no-cache` or `must-revalidate` is never returned stale.
+
 ### JSON-RPC
 
 The `HarborJRPC` product implements JSON-RPC 2.0, including batches and notifications. Requests use the same transport as Harbor (auth provider, mTLS, pinning, logging), and `import HarborJRPC` also brings `Harbor`.

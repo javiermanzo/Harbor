@@ -90,6 +90,16 @@ extension HCache {
             return max(staleWhileRevalidate ?? 0, 0)
         }
 
+        /// The window past the freshness lifetime during which a direct cache read may serve the entry: its
+        /// `stale-while-revalidate` window, widened to `maxStale` when the reader accepts a stale copy (the `max-stale`
+        /// request directive, RFC 9111 section 5.2.1.2). Entries that must be revalidated (`no-cache`,
+        /// `must-revalidate`) never get one, whatever `maxStale` says.
+        /// - Parameter maxStale: How long past its lifetime the reader accepts the entry, or `nil` for the default reads.
+        func servableStaleWindow(maxStale: TimeInterval?) -> TimeInterval {
+            guard let maxStale, !alwaysStale, !mustRevalidate else { return servableStaleWindow }
+            return max(servableStaleWindow, maxStale)
+        }
+
         /// Whether an expired entry can be deleted: it has no validator to revalidate it with, and
         /// neither its `stale-while-revalidate` nor its `stale-if-error` window still allows
         /// serving it.

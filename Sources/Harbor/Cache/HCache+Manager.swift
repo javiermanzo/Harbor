@@ -155,9 +155,12 @@ extension HCache {
         ///   - key: The cache key string.
         ///   - config: The cache configuration containing expiration limits.
         ///   - requestHeaders: Optional HTTP request headers used for `Vary` validation.
+        ///   - maxStale: How long past its freshness lifetime an entry is still returned (`max-stale`), or `nil` for
+        ///     fresh entries and the `stale-while-revalidate` window only. Never widens a `no-cache` or
+        ///     `must-revalidate` entry.
         ///   - decode: Decodes the cached body (the request's `parseData(data:model:)`).
         /// - Returns: Decoded model if found and valid, `nil` otherwise.
-        func getCachedData<T: HModel>(forKey key: String, config: HCache.Configuration, requestHeaders: [String: String]? = nil, decode: @Sendable (Data) throws -> T) async -> T? {
+        func getCachedData<T: HModel>(forKey key: String, config: HCache.Configuration, requestHeaders: [String: String]? = nil, maxStale: TimeInterval? = nil, decode: @Sendable (Data) throws -> T) async -> T? {
             // Entries promoted to memory below count against this configuration's limit too.
             registerCapacities(of: config)
             let nsKey = NSString(string: key)
@@ -165,7 +168,7 @@ extension HCache {
             // L1: Memory Cache
             if let entry = memoryCache.object(forKey: nsKey) {
                 let metadata = entry.metadata
-                if metadata.isExpired(maxAge: config.expirationTime, grace: metadata.servableStaleWindow) {
+                if metadata.isExpired(maxAge: config.expirationTime, grace: metadata.servableStaleWindow(maxStale: maxStale)) {
                     if metadata.isDiscardable(maxAge: config.expirationTime) { memoryCache.removeObject(forKey: nsKey) }
                     return nil
                 }
@@ -188,7 +191,7 @@ extension HCache {
             }
 
             // Expiration: keep entries that can still be revalidated or served on error, evict the rest.
-            if metadata.isExpired(maxAge: config.expirationTime, grace: metadata.servableStaleWindow) {
+            if metadata.isExpired(maxAge: config.expirationTime, grace: metadata.servableStaleWindow(maxStale: maxStale)) {
                 // Only the entry that was read is evicted, not one written meanwhile.
                 if metadata.isDiscardable(maxAge: config.expirationTime), keyVersion(name) == version {
                     await removeDiskData(forKey: key)
@@ -670,7 +673,9 @@ extension HCache {
         /// - Parameters:
         ///   - response: The cached response.
         ///   - now: The current date.
-        static func isFresh(urlCacheResponse response: HTTPURLResponse, now: Date = Date()) -> Bool {
+        ///   - maxStale: How long past its lifetime the response is still accepted (`max-stale`), or `nil`. Never
+        ///     widens a `must-revalidate` response.
+        static func isFresh(urlCacheResponse response: HTTPURLResponse, now: Date = Date(), maxStale: TimeInterval? = nil) -> Bool {
             let directives = response.value(forHTTPHeaderField: "Cache-Control").map { Self.parseCacheControlDirectives($0) } ?? CacheControlDirectives()
             guard !directives.noCache, !directives.noStore else { return false }
 
@@ -690,7 +695,7 @@ extension HCache {
             // keeps counting `Age`); when the CDN keeps the origin's `Date` it overestimates it,
             // which only makes the response go stale earlier.
             let currentAge = (date.map { max(now.timeIntervalSince($0), 0) } ?? 0) + Self.ageHeaderValue(of: response)
-            let grace = directives.mustRevalidate ? 0 : TimeInterval(max(directives.staleWhileRevalidate ?? 0, 0))
+            let grace = directives.mustRevalidate ? 0 : max(TimeInterval(max(directives.staleWhileRevalidate ?? 0, 0)), maxStale ?? 0)
             return currentAge < lifetime + grace
         }
 

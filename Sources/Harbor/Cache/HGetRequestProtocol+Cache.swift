@@ -34,6 +34,29 @@ public extension HGetRequestProtocol {
         await cachedModel(authHeader: nil)
     }
 
+    /// Returns the cached response of this request like `cache()`, also when it expired no more than
+    /// `maxStale` seconds ago (the `max-stale` request directive, RFC 9111 section 5.2.1.2), without
+    /// touching the network. Use it to show a copy at once while the request revalidates it, when the
+    /// server's `stale-while-revalidate` window is shorter than the app wants to show copies for.
+    ///
+    /// - `.custom`: an entry fresh, within its `stale-while-revalidate` window, or expired for at most
+    ///   `maxStale` seconds. An entry stored `no-cache` or `must-revalidate` is never returned stale,
+    ///   whatever `maxStale` says, and neither is a `Vary: *` entry. Only entries the cache still holds
+    ///   qualify: an expired entry without validators is deleted once its `stale-while-revalidate` and
+    ///   `stale-if-error` windows have passed.
+    /// - `.urlCache`: the stored 2xx response, unless it is `no-cache` / `no-store`, or its age is past
+    ///   its lifetime by more than `maxStale` (`must-revalidate` responses get no extra time).
+    /// - `.disabled`: always `nil`.
+    ///
+    /// The rest is `cache()`'s: no credential selects the entry, and a request that needs auth
+    /// returns `nil` while the auth provider issues no credential.
+    /// - Parameter maxStale: How long past its freshness lifetime the copy is still returned, in
+    ///   seconds; `.infinity` for any age. Negative values count as `0`.
+    /// - Returns: The cached model, or `nil` when there is no such entry or it cannot be decoded.
+    func cache(maxStale: TimeInterval) async -> Model? {
+        await cachedModel(authHeader: nil, maxStale: max(maxStale, 0))
+    }
+
     /// Returns the `ETag` stored with the cached response of this request, if any, so you can
     /// send your own conditional request. Works with the `.custom` and `.urlCache` cache types. For requests that need auth, the
     /// credential is resolved from the configured auth provider.
@@ -90,17 +113,20 @@ extension HGetRequestProtocol {
     /// (`.returnCacheDataElseLoad`, `.returnCacheDataDontLoad`).
     ///
     /// Entries are keyed by URL only, never by credential (see `cacheLookup`).
-    /// - Parameter authHeader: The authorization header sent with the request. When nil and
-    ///   the request needs auth, the header is resolved from the configured auth provider: a
-    ///   request that needs auth has no lookup without a credential.
+    /// - Parameters:
+    ///   - authHeader: The authorization header sent with the request. When nil and the request
+    ///     needs auth, the header is resolved from the configured auth provider: a request that
+    ///     needs auth has no lookup without a credential.
+    ///   - maxStale: How long past its freshness lifetime an entry is still returned
+    ///     (`cache(maxStale:)`), or `nil` for `cache()`'s rules.
     /// - Returns: The cached model if found and valid, `nil` otherwise.
-    func cachedModel(authHeader: HAuthorizationHeader?) async -> Model? {
+    func cachedModel(authHeader: HAuthorizationHeader?, maxStale: TimeInterval? = nil) async -> Model? {
         let effectiveCacheType = await effectiveCacheType()
 
         switch effectiveCacheType {
         case .custom(let config):
             guard let lookup = await cacheLookup(authHeader: authHeader) else { return nil }
-            return await HCache.Manager.shared.getCachedData(forKey: lookup.key, config: config, requestHeaders: lookup.requestHeaders, decode: cacheDecoder())
+            return await HCache.Manager.shared.getCachedData(forKey: lookup.key, config: config, requestHeaders: lookup.requestHeaders, maxStale: maxStale, decode: cacheDecoder())
 
         case .urlCache(let urlCache, let requestPolicy):
             // Like `.custom`: a request that needs auth has no lookup without a credential.
@@ -112,7 +138,7 @@ extension HGetRequestProtocol {
 
             let prefersCachedData = requestPolicy == .returnCacheDataElseLoad || requestPolicy == .returnCacheDataDontLoad
             if !prefersCachedData {
-                guard await HCache.Manager.isFresh(urlCacheResponse: httpResponse) else { return nil }
+                guard await HCache.Manager.isFresh(urlCacheResponse: httpResponse, maxStale: maxStale) else { return nil }
             }
             return decodeURLCacheBody(cached.data, in: urlCache, for: urlRequest)
 

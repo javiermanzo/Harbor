@@ -64,9 +64,28 @@ public extension HGetRequestProtocol {
     /// - Parameter source: Where to read from. Default: `.cacheAndRemote`.
     /// - Returns: A stream of `(response, origin)` elements.
     func requestStream(source: HRequestSource = .cacheAndRemote) -> AsyncThrowingStream<(response: Model, origin: HOriginType), Error> {
+        stream(source: source, maxStale: nil)
+    }
+
+    /// Streams the cached and/or the remote response of this request like `requestStream(source:)`,
+    /// with a cached element read under the rules of `cache(maxStale:)`: also a copy that expired no
+    /// more than `maxStale` seconds ago, shown while the remote request revalidates it (with
+    /// `If-None-Match` / `If-Modified-Since` when the copy has validators). The remote leg is
+    /// unchanged, and `.remoteOnly` ignores `maxStale`.
+    /// - Parameters:
+    ///   - source: Where to read from.
+    ///   - maxStale: How long past its freshness lifetime the cached element may be, in seconds;
+    ///     `.infinity` for any age. Negative values count as `0`.
+    /// - Returns: A stream of `(response, origin)` elements.
+    func requestStream(source: HRequestSource, maxStale: TimeInterval) -> AsyncThrowingStream<(response: Model, origin: HOriginType), Error> {
+        stream(source: source, maxStale: max(maxStale, 0))
+    }
+
+    /// The stream of `requestStream(source:)` and `requestStream(source:maxStale:)`.
+    private func stream(source: HRequestSource, maxStale: TimeInterval?) -> AsyncThrowingStream<(response: Model, origin: HOriginType), Error> {
         return AsyncThrowingStream { continuation in
             let task = Task {
-                await self.handleStreamRequest(source: source, continuation: continuation)
+                await self.handleStreamRequest(source: source, maxStale: maxStale, continuation: continuation)
             }
             // Cancelling the consumer cancels the task running the underlying request.
             continuation.onTermination = { @Sendable reason in
@@ -80,11 +99,12 @@ public extension HGetRequestProtocol {
     /// Internal handler for stream request logic. Every path finishes the continuation exactly once.
     private func handleStreamRequest(
         source: HRequestSource,
+        maxStale: TimeInterval?,
         continuation: AsyncThrowingStream<(response: Model, origin: HOriginType), Error>.Continuation
     ) async {
         switch source {
         case .cacheOnly:
-            if let cachedData = await cache() {
+            if let cachedData = await cachedModel(authHeader: nil, maxStale: maxStale) {
                 continuation.yield((response: cachedData, origin: .cache))
                 continuation.finish()
             } else {
@@ -103,7 +123,7 @@ public extension HGetRequestProtocol {
 
         case .cacheAndRemote:
             var yieldedCache = false
-            if let cachedData = await cache() {
+            if let cachedData = await cachedModel(authHeader: nil, maxStale: maxStale) {
                 continuation.yield((response: cachedData, origin: .cache))
                 yieldedCache = true
             }

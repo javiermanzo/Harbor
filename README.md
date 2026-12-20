@@ -8,16 +8,18 @@
 [![Platforms](https://img.shields.io/badge/Platforms-macOS_iOS-yellowgreen?style=flat-square)](https://img.shields.io/badge/Platforms-macOS_iOS-yellowgreen?style=flat-square) 
 [![Swift Package Manager](https://img.shields.io/badge/Swift_Package_Manager-compatible-orange?style=flat-square)](https://swiftpackageindex.com/javiermanzo/Harbor)
 
-Harbor is a protocol-oriented networking library for Swift, built for Swift 6 strict concurrency (`async/await` and a global actor; callbacks only where they are optional, in `HarborImage`). You declare each request as a `Sendable` struct and Harbor takes care of the rest.
+**Harbor is a Swift 6 networking library for iOS and macOS.** Define each request as a small `Sendable` struct. Configure authentication, retries and logging once and reuse them across API calls, WebSocket handshakes and image downloads.
 
-It ships as four products, so you only link what you use:
+[Install with Swift Package Manager](#installation) · [Make your first request](#making-requests) · [Explore the example app](#example-app) · [Integrate with a coding agent](#ai-assistant-skills)
 
-| Product | What it gives you |
-| --- | --- |
-| `Harbor` | REST requests (GET, POST, PUT, PATCH, DELETE) with typed results that never throw, a multi-layer HTTP cache with ETags and offline fallback, multipart uploads, streaming, and mocks for tests |
-| `HarborJRPC` | JSON-RPC 2.0 calls, batches and notifications, built on top of `Harbor` |
-| `HarborWebSocket` | WebSocket connections (RFC 6455): an `AsyncSequence` of incoming messages, `send`, keep-alive pings and a handshake that goes through the same pipeline as REST. It does not depend on `Harbor` |
-| `HarborImage` | Remote images: a SwiftUI view, direct calls with optional callbacks, memory and disk cache, processors (resize, crop, masks, borders, filters, custom), compression, JPEG/PNG/GIF/WebP/HEIC/SVG and animated images, prefetching. Downloads go through the same pipeline as REST. It does not depend on `Harbor` |
+## Choose a product
+
+| Add this product | When you need to… | Integration guide |
+| --- | --- | --- |
+| [`Harbor`](#basic-usage) | Make typed REST requests, upload files, stream cached and fresh responses or mock an endpoint. | [REST](.agents/skills/harbor/SKILL.md) |
+| [`HarborJRPC`](#json-rpc) | Send JSON-RPC 2.0 calls, notifications or batches and match replies by ID. | [JSON-RPC](.agents/skills/harbor-jrpc/SKILL.md) |
+| [`HarborWebSocket`](#websocket) | Exchange messages over a persistent connection with async iteration and keep-alive pings. | [WebSocket](.agents/skills/harbor-websocket/SKILL.md) |
+| [`HarborImage`](#images) | Display remote images in SwiftUI, fetch bytes, process images or prefetch them for offline use. | [Images](.agents/skills/harbor-image/SKILL.md) |
 
 ## Table of Contents
 - [Requirements](#requirements)
@@ -42,6 +44,7 @@ It ships as four products, so you only link what you use:
   - [Images](#images)
   - [Debugging & Logging](#debugging--logging)
   - [Mocking](#mocking)
+- [Example app](#example-app)
 - [AI Assistant Skills](#ai-assistant-skills)
 - [Contributing](#contributing)
 - [License](#license)
@@ -711,9 +714,17 @@ func registerMocks() async {
 
 ---
 
+## Example app
+
+Open [HarborExample.xcodeproj](Example/HarborExample.xcodeproj) in Xcode and run the HarborExample scheme. Choose a library on the first screen. Try [REST](Example/HarborExample/Views/Home/RESTExamples.swift) or [image demos](Example/HarborExample/Views/Home/ImageExamples.swift) individually, run an Ethereum batch or connect to the WebSocket echo server. Each demo has its own output console. Live examples need a network connection.
+
 ## AI Assistant Skills
 
-If you use an AI coding assistant, Harbor ships documentation written for it:
+Point your agent at the Harbor checkout matching the version in your app’s `Package.resolved`. The SwiftPM checkout includes the guides under `.agents/skills/`. Keep the directory structure so links between guides work.
+
+For example, give your agent this request:
+
+> Add an authenticated GET request for the profile endpoint. Read Harbor’s AGENTS.md, then the harbor and harbor-core skills. Follow the app’s existing dependency and authentication patterns. Show the files you changed and verify decoding and error handling with offline tests.
 
 - [**AGENTS.md**](AGENTS.md): instructions for working on this repository (design rules, code organization, testing, CI).
 - One skill per product, so an assistant only loads what the code uses:

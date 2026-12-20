@@ -1,50 +1,30 @@
-//
-//  ImagesView.swift
-//  HarborExample
-//
-//  HarborImage, one section per feature: placeholders and phases, transitions, processors
-//  (geometry, shape and color, custom shapes and masks, overlay and custom), formats (SVG,
-//  animated GIF), downsampling with prefetching, cache policies and fallback, callbacks, direct
-//  calls and compression. Every section with images has a reload button; the cache menu of the
-//  navigation bar shows the disk cache size and clears the memory or the whole cache, reloading
-//  every section.
-//
-
 import SwiftUI
 import HarborImage
 
-struct ImagesView: View {
-    @StateObject private var runner = ExampleRunner()
-    @State private var reloadAllID = UUID()
-    /// Whether the mocks behind the failure demos are registered: the sections wait for it, so
-    /// no image reaches the network before its mock exists.
+struct ImagesView<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ExampleScreen {
+            ImageDemoContent(content: content)
+        }
+    }
+}
+
+private struct ImageDemoContent<Content: View>: View {
+    let content: Content
+    @EnvironmentObject private var runner: ExampleRunner
+    @State private var reloadID = UUID()
     @State private var mocksReady = false
 
     var body: some View {
-        ZStack {
-            Color(UIColor.systemGroupedBackground)
-                .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        if mocksReady {
-                            imageSections
-                        }
-
-                        DirectCallsSection()
-                    }
-                    .padding()
-                }
-
-                ResultsConsoleView(results: runner.results) {
-                    withAnimation { runner.clear() }
-                }
+        VStack {
+            if mocksReady {
+                content.id(reloadID)
+            } else {
+                ProgressView()
             }
         }
-        .environmentObject(runner)
-        .navigationTitle("Images")
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) { cacheMenu }
         }
@@ -54,33 +34,16 @@ struct ImagesView: View {
         }
     }
 
-    /// Every section with images, rebuilt together by the cache menu.
-    private var imageSections: some View {
-        Group {
-            PlaceholderSection()
-            TransitionsSection()
-            GeometryProcessorsSection()
-            ShapeAndColorProcessorsSection()
-            CustomMaskSection()
-            OverlayAndCustomProcessorsSection()
-            FormatsSection()
-            DownsamplingSection()
-            CachePolicySection()
-            CallbacksSection()
-        }
-        .id(reloadAllID)
-    }
-
     // MARK: - Cache menu
 
     /// Always visible, so the effect of clearing the cache can be seen on any section.
     private var cacheMenu: some View {
         Menu {
             Button { showCacheSize() } label: { Label("Cache size", systemImage: "internaldrive") }
-            Button { clearCache(.memory) } label: { Label("Clear memory and reload all", systemImage: "memorychip") }
-            Button(role: .destructive) { clearCache(.all) } label: { Label("Clear cache and reload all", systemImage: "trash") }
+            Button { clearCache(.memory) } label: { Label("Clear memory and reload", systemImage: "memorychip") }
+            Button(role: .destructive) { clearCache(.all) } label: { Label("Clear cache and reload", systemImage: "trash") }
         } label: {
-            Image(systemName: "internaldrive")
+            Label("Image cache", systemImage: "internaldrive")
         }
     }
 
@@ -102,13 +65,13 @@ struct ImagesView: View {
         }
     }
 
-    /// Clears a cache layer (memory only: the images come back from disk) and reloads every section.
+    /// Clears a cache layer (memory only: the images come back from disk) and reloads the current demo.
     private func clearCache(_ scope: HImageCache.Scope) {
         Task { @Sendable in
             await HarborImage.clearCache(scope)
             await MainActor.run {
                 runner.log(scope == .memory ? "Memory cache cleared" : "Cache cleared")
-                reloadAllID = UUID()
+                reloadID = UUID()
             }
         }
     }

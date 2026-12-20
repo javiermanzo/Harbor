@@ -27,10 +27,7 @@ struct ExampleButton: View {
                     .foregroundColor(.primary)
                 
                 Spacer()
-                
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.bold))
-                    .foregroundColor(Color.gray.opacity(0.5))
+
             }
             .padding()
             .background(Color(UIColor.tertiarySystemBackground))

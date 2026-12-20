@@ -7,7 +7,6 @@
 
 import SwiftUI
 import HarborWebSocket
-import Harbor
 
 struct WebSocketSection: View {
     @EnvironmentObject private var runner: ExampleRunner

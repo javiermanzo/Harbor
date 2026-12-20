@@ -2,6 +2,15 @@
 
 Instructions for AI agents working on this repository. To write code that uses Harbor, read the skill of the product it uses: `.agents/skills/harbor/SKILL.md` (REST), `.agents/skills/harbor-jrpc/SKILL.md` (JSON-RPC), `.agents/skills/harbor-websocket/SKILL.md` (WebSocket) or `.agents/skills/harbor-image/SKILL.md` (images), and `.agents/skills/harbor-core/SKILL.md` for what they share (auth, security, retry, logging). To migrate code from Harbor 3, read `.agents/skills/harbor-migration-v3-to-v4/SKILL.md`.
 
+## Integrating Harbor into an app
+
+1. Check the app target, deployment versions and resolved Harbor version. Use the skills from that checkout. For v3 upgrades start with the migration guide.
+2. Match the feature to a product in [Choose a product](README.md#choose-a-product). Link only the required products. `HarborJRPC` re-exports `Harbor`. `HarborCore` is internal to the package.
+3. Follow the app’s existing configuration and auth provider. Check the product skill for error and cancellation semantics. See [working demos](Example/HarborExample/Views/Features) for UI integration.
+4. Build the consuming target and exercise success and failure offline with the product’s testing examples. Report the resolved version, linked products and checks run.
+
+The remaining sections cover development of Harbor itself.
+
 ## Overview
 Harbor is a lightweight networking library for Swift, built for Swift 6 strict concurrency (Swift 6 language mode, iOS 15+ / macOS 14+). It relies on `async/await` and a global actor (`@HRequestManagerActor`) to provide a thread-safe environment for REST requests, JSON-RPC 2.0 requests, WebSocket connections and remote images. Products: `Harbor` (REST), `HarborJRPC` (depends on and re-exports `Harbor`, since a JSON-RPC call is a REST POST), `HarborWebSocket` and `HarborImage` (loading, caching, processing and showing images, with a SwiftUI view). They share `HarborCore`, an implementation module that is not a product; the only external dependency is [LogBird](https://github.com/javiermanzo/LogBird).
 
@@ -48,7 +57,7 @@ extension {ENTITY}: {PROTOCOL}             // one extension per protocol conform
 
 ## Example App
 `Example/HarborExample` showcases every feature (GET, POST incl. `rawBody` and multipart, caching, streaming, JSON-RPC, WebSocket, images, auth with token refresh, retry, mTLS, SSL pinning, mocking). It is built in Swift 6 language mode (`SWIFT_VERSION = 6.0`, `SWIFT_STRICT_CONCURRENCY = complete`). When modifying it:
-- Layout of `Example/HarborExample/Views`: `Home` (the index of `ExampleArea`s, `ExampleSetup`, and one `Groups/<Area>Group` screen per area), `Features/<Area>/<Feature>Section` (one view per feature, with its own state and actions), `Components` (`ExampleSection`, `ExampleButton`, `ExampleRunner`, ...) and `Settings`. A new demo is a `<Feature>Section` that logs and runs requests through the `ExampleRunner` of the environment (`runner.log`, `runner.run`), added to the `Group` screen of its area.
+- `Example/HarborExample/Views/Home/HomeView.swift` lists the four products. Register REST and image demos in `RESTExamples` or `ImageExamples`. JSON-RPC and WebSocket actions live in their respective sections under `Features/Realtime`. Keep related socket actions together to share the connection. Each `ExampleScreen` owns an `ExampleRunner` supplied through the environment. Wrap image demos in `ImagesView` for mock setup and cache controls.
 - Keep UI state in `@State` (or `@StateObject` for classes) to prevent lifecycle reference leaks across SwiftUI render passes.
 - Isolate networking calls with `Task { await ... }`. If passing closures to a `Task` inside a SwiftUI View, mark the closure `@Sendable` to detach it from the view's implicit `@MainActor`, and read `@State` values on the main actor before handing them to the closure.
 - Read global configuration (like `Harbor.mocksEnabled`) with `await` so it doesn't trigger Main Actor warnings.

@@ -10,6 +10,7 @@ import SwiftUI
 /// Console-style output panel pinned to the bottom of the screen.
 /// Shows example outputs and auto-scrolls to the newest entry.
 struct ResultsConsoleView: View {
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     let results: [String]
     let onClear: () -> Void
 
@@ -27,6 +28,7 @@ struct ResultsConsoleView: View {
                             .font(.system(size: 16, weight: .bold))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Clear output")
                 }
             }
             .padding(.horizontal, 16)
@@ -64,7 +66,7 @@ struct ResultsConsoleView: View {
                     }
                 }
             }
-            .frame(height: 180)
+            .frame(height: verticalSizeClass == .compact ? 72 : 180)
             .background(Color(white: 0.1))
         }
         .clipShape(RoundedRectangle(cornerRadius: 16))

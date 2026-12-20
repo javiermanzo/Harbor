@@ -7,7 +7,6 @@
 
 import SwiftUI
 import HarborJRPC
-import Harbor
 
 struct JSONRPCSection: View {
     @EnvironmentObject private var runner: ExampleRunner

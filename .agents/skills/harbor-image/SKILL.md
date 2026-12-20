@@ -54,6 +54,8 @@ let response = await HarborImage.image(for: AvatarRequest(userId: 7), onEvent: {
 
 ## Where to look
 
+In the Harbor checkout, see the [runnable SwiftUI examples](../../../Example/HarborExample/Views/Home/ImageExamples.swift) and the [SwiftPM setup](../../../README.md#installation).
+
 | Need | Read |
 |---|---|
 | Every public type and function, by role | `reference.md` |

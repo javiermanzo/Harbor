@@ -7,14 +7,10 @@
 
 import SwiftUI
 
-/// The frame of every demo screen: grouped background, the content in a scroll view and, unless
-/// `showsConsole` is `false` (screens that only navigate), the console of the environment's
-/// `ExampleRunner` pinned to the bottom.
 struct ExampleScreen<Content: View>: View {
-    @EnvironmentObject private var runner: ExampleRunner
+    @StateObject private var runner = ExampleRunner()
 
     var subtitle: String?
-    var showsConsole = true
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -36,12 +32,14 @@ struct ExampleScreen<Content: View>: View {
                     .padding()
                 }
 
-                if showsConsole {
-                    ResultsConsoleView(results: runner.results) {
-                        withAnimation { runner.clear() }
-                    }
+                ResultsConsoleView(results: runner.results) {
+                    withAnimation { runner.clear() }
                 }
             }
+        }
+        .environmentObject(runner)
+        .overlay {
+            if runner.isLoading { LoadingOverlay() }
         }
     }
 }

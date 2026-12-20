@@ -54,6 +54,8 @@ func balance() async {
 
 ## Where to look
 
+In the Harbor checkout, see the [runnable SwiftUI examples](../../../Example/HarborExample/Views/Features/Realtime/JSONRPCSection.swift) and the [SwiftPM setup](../../../README.md#installation).
+
 | Need | Read |
 |---|---|
 | Requirements table, Ethereum/Bitcoin examples, `HJSONValue`, notifications, batches, errors, SwiftUI polling, testing | `examples.md` |

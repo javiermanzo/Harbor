@@ -61,6 +61,8 @@ func chat() async throws {
 
 ## Where to look
 
+In the Harbor checkout, see the [runnable SwiftUI examples](../../../Example/HarborExample/Views/Features/Realtime/WebSocketSection.swift) and the [SwiftPM setup](../../../README.md#installation).
+
 | Need | Read |
 |---|---|
 | Requirements table, connecting, sending, lifecycle, pings, auth, handshake retries, reconnection, errors, logging, testing | `examples.md` |

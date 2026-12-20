@@ -20,7 +20,9 @@ final class HarborExampleUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.navigationBars["Harbor Examples"].waitForExistence(timeout: 10))
-        XCTAssertTrue(button(titled: "REST requests", in: app).exists)
+        for product in ["Harbor", "HarborJRPC", "HarborWebSocket", "HarborImage"] {
+            XCTAssertTrue(app.buttons[product].exists)
+        }
         XCTAssertFalse(app.staticTexts["> Ready"].exists)
     }
 
@@ -29,11 +31,23 @@ final class HarborExampleUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.navigationBars["Harbor Examples"].waitForExistence(timeout: 10))
-        button(titled: "REST requests", in: app).tap()
+        app.buttons["Harbor"].tap()
 
-        XCTAssertTrue(app.navigationBars["REST requests"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Harbor"].waitForExistence(timeout: 5))
+        button(titled: "GET · Path", in: app).tap()
+        XCTAssertTrue(app.staticTexts["> Ready"].waitForExistence(timeout: 5))
         XCTAssertTrue(button(titled: "GET - Simple Request", in: app).exists)
         XCTAssertTrue(app.staticTexts["> Ready"].exists)
+    }
+
+    func testProductDestinations() {
+        let app = XCUIApplication()
+        app.launch()
+        for (product, action) in [("HarborJRPC", "Block Number"), ("HarborWebSocket", "Connect"), ("HarborImage", "Placeholders")] {
+            app.buttons[product].tap()
+            XCTAssertTrue(button(titled: action, in: app).waitForExistence(timeout: 5))
+            app.navigationBars[product].buttons.firstMatch.tap()
+        }
     }
 
     func testSettingsSheetOpensAndDismisses() throws {

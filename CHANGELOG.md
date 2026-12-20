@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- The example app opens with a library picker, separate JSON-RPC and WebSocket demos, individual REST and image screens and per-demo console output.
+- The README and agent instructions now map integration tasks to SwiftPM products, skills and runnable examples.
+
 ## [4.1.0] - 2026-11-27
 
 ### Added

@@ -68,6 +68,8 @@ func load() async {
 
 ## Where to look
 
+In the Harbor checkout, see the [runnable SwiftUI examples](../../../Example/HarborExample/Views/Home/RESTExamples.swift) and the [SwiftPM setup](../../../README.md#installation).
+
 | Need | Read |
 |---|---|
 | Every request protocol, property, default, response and `HRequestError` case | `protocols.md` |

@@ -21,6 +21,8 @@
 | [`HarborWebSocket`](#websocket) | Exchange messages over a persistent connection with async iteration and keep-alive pings. | [WebSocket](.agents/skills/harbor-websocket/SKILL.md) |
 | [`HarborImage`](#images) | Display remote images in SwiftUI, fetch bytes, process images or prefetch them for offline use. | [Images](.agents/skills/harbor-image/SKILL.md) |
 
+Harbor uses `async/await` under Swift 6 strict concurrency. REST and image loads return typed responses. JSON-RPC also offers a throwing API, and WebSocket operations throw `HWebSocketError`.
+
 ## Table of Contents
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -720,7 +722,7 @@ Open [HarborExample.xcodeproj](Example/HarborExample.xcodeproj) in Xcode and run
 
 ## AI Assistant Skills
 
-Point your agent at the Harbor checkout matching the version in your app’s `Package.resolved`. The SwiftPM checkout includes the guides under `.agents/skills/`. Keep the directory structure so links between guides work.
+Point your agent at the Harbor checkout matching the version in your app’s `Package.resolved`. In checkouts that include agent skills, look under `.agents/skills/`. Keep the directory structure so links between guides work.
 
 For example, give your agent this request:
 
